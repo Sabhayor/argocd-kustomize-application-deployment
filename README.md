@@ -293,4 +293,218 @@ Any Git change pushed to the overlays will automatically sync to the cluster.
 * The rendered manifests are applied to the cluster
 * Git becomes the single source of truth (GitOps)
 
+# Resources
 
+* [ArgoCD and Helm](https://argo-cd.readthedocs.io/en/stable/operator-manual/helm/)
+* [ArgoCD and Kustomize](https://argo-cd.readthedocs.io/en/stable/operator-manual/kustomize/)
+
+---
+
+# Secrets Management and Best Practices in ArgoCD
+
+## Objective
+
+Develop a comprehensive understanding of managing secrets securely in Kubernetes and ArgoCD, emphasizing integration with external secret managers.
+
+---
+
+## Understanding Secret Management in Kubernetes
+
+### Kubernetes Secrets Overview
+
+* Kubernetes **Secrets** are used to store and handle sensitive information such as passwords, OAuth tokens, and SSH keys.
+* Learn how Kubernetes stores secrets, how to create and manage them, and how secrets can be injected into Pods.
+
+---
+
+### Creating and Using Kubernetes Secrets
+
+Practice creating a secret manually via `kubectl`:
+
+```bash
+kubectl create secret generic my-secret --from-literal=password=mypassword
+```
+
+* Learn how to reference these secrets in Pod configurations.
+* Understand limitations and security considerations:
+
+  * Secrets are **base64 encoded**, not encrypted.
+  * Anyone with cluster access may decode them.
+
+---
+
+## Using External Secret Managers
+
+### Why External Secret Managers?
+
+* Kubernetes Secrets are only base64 encoded by default.
+* External secret managers provide:
+
+  * Encryption at rest and in transit
+  * Fine-grained access control policies
+  * Automated secret rotation
+  * Audit logging
+
+---
+
+### Integrating with HashiCorp Vault
+
+Steps:
+
+1. Set up a Vault server or use a managed Vault service.
+2. Store secrets in Vault.
+3. Configure Vault policies for access control.
+4. Use **argocd-vault-plugin** to integrate Vault with ArgoCD.
+5. Configure ArgoCD to replace placeholders in manifests with secrets fetched from Vault.
+
+---
+
+### Integrating with AWS Secrets Manager
+
+Steps:
+
+1. Store secrets in AWS Secrets Manager.
+2. Use IAM roles and policies to control access.
+3. Integrate with ArgoCD using:
+
+   * A Kubernetes operator (e.g., External Secrets Operator), or
+   * Custom tooling to fetch secrets from AWS Secrets Manager.
+
+---
+
+## Additional Best Practices
+
+* **Secret Rotation**: Regularly rotate secrets and automate rotation using external secret managers.
+* **Least Privilege Access**: Grant only the minimum permissions required.
+* **Audit Trails**: Enable auditing to track secret access and changes.
+
+---
+
+
+## Customizing Resource Management and Sync Policies in ArgoCD
+
+### Resource Management
+
+#### Understanding Resource Ignore Policies
+
+* Specify resources that ArgoCD should ignore during synchronization.
+* Useful for:
+
+  * Resources managed outside ArgoCD
+  * Temporary exclusions
+
+**Example: Ignore differences for a specific resource type**
+
+```yaml
+resource.ignoreDifferences: |
+  group: networking.k8s.io
+  kind: Ingress
+  jsonPointers:
+    - /metadata/annotations
+```
+
+**Explanation**:
+
+* ArgoCD ignores differences in the `annotations` field of all `Ingress` resources.
+
+---
+
+#### Using `resource.customizations`
+
+* Customize how ArgoCD interprets and manages Kubernetes resources.
+* Supports:
+
+  * Custom health checks
+  * Custom actions on updates
+
+**Example: Custom health check for a custom resource**
+
+```yaml
+resource.customizations: |
+  custom.io/MyResource:
+    health.lua: |
+      hs = {}
+      if obj.status ~= nil then
+        if obj.status.condition == "Healthy" then
+          hs.status = "Healthy"
+          hs.message = obj.status.message
+        else
+          hs.status = "Degraded"
+          hs.message = obj.status.message
+        end
+      end
+      return hs
+```
+
+**Explanation**:
+
+* This Lua script sets the health status of `MyResource` based on its `condition` field.
+
+---
+
+### Sync Policies
+
+#### Setting Up Sync Policies
+
+* ArgoCD supports multiple sync strategies:
+
+  * **Automated Sync**
+  * **Manual Sync**
+
+---
+
+#### Automated Sync
+
+* Automatically applies Git changes to the cluster.
+* Supports self-healing and pruning.
+
+**Example: Enable automated sync**
+
+```yaml
+spec:
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+```
+
+**Explanation**:
+
+* Enables automatic synchronization.
+* `selfHeal`: Reverts manual changes made in the cluster.
+* `prune`: Deletes resources removed from Git.
+
+---
+
+#### Manual Sync
+
+* Requires manual approval to apply changes.
+* Preferred for controlled or production environments.
+
+---
+
+### Self-Healing and Pruning
+
+* **Self-Healing**: Restores cluster state to match Git.
+* **Pruning**: Removes obsolete resources no longer defined in Git.
+
+---
+
+## Additional Considerations
+
+* **Balance Automation and Control**: Choose sync strategies based on risk and change frequency.
+* **Resource-specific Policies**: Different resources may require different management approaches.
+
+---
+
+## Resources
+
+* ArgoCD Resource Management: [Resource Customization](https://argo-cd.readthedocs.io/en/stable/user-guide/resource_customizations/)
+* ArgoCD Sync Policy Documentation: [Synchronization Policy](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-options/)
+
+---
+
+## Additional References
+
+* [Resource Management in ArgoCD](https://argo-cd.readthedocs.io/en/stable/user-guide/resource_tracking/)
+* [Sync Policy Options](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-options/)
